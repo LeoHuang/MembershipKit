@@ -1,0 +1,234 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "membership.active.subtitle" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "All membership benefits are unlocked." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "全部会员权益均已解锁。" } }
+      }
+    },
+    "membership.active.title" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Membership active" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "会员已生效" } }
+      }
+    },
+    "membership.alert.entitlementNotGranted.message" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Payment completed, but membership access was not granted. Please restore purchases or contact support." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "付款已完成，但会员权益尚未生效。请尝试恢复购买或联系支持。" } }
+      }
+    },
+    "membership.alert.entitlementNotGranted.title" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Membership not activated" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "会员尚未激活" } }
+      }
+    },
+    "membership.alert.network.message" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Check your connection and try again." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "请检查网络连接后重试。" } }
+      }
+    },
+    "membership.alert.network.title" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Network unavailable" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "网络异常" } }
+      }
+    },
+    "membership.alert.productUnavailable.message" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "This product is temporarily unavailable. Please try again later." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "该商品暂时不可用，请稍后重试。" } }
+      }
+    },
+    "membership.alert.productUnavailable.title" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Product unavailable" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "商品不可用" } }
+      }
+    },
+    "membership.alert.purchaseFailed.message" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "No charge was made. Please try again later." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "本次未扣款，请稍后重试。" } }
+      }
+    },
+    "membership.alert.purchaseFailed.title" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Purchase failed" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "购买失败" } }
+      }
+    },
+    "membership.alert.purchaseSuccess.message" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Your membership benefits are now available." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "会员权益现已生效。" } }
+      }
+    },
+    "membership.alert.purchaseSuccess.title" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Welcome" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "欢迎加入会员" } }
+      }
+    },
+    "membership.alert.restoreEmpty.message" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "No active membership was found for this Apple ID." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "当前 Apple ID 未找到可恢复的有效会员。" } }
+      }
+    },
+    "membership.alert.restoreEmpty.title" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Nothing to restore" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "未找到可恢复购买" } }
+      }
+    },
+    "membership.alert.restoreFailed.message" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Purchases could not be restored. Please try again later." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "暂时无法恢复购买，请稍后重试。" } }
+      }
+    },
+    "membership.alert.restoreFailed.title" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Restore failed" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "恢复失败" } }
+      }
+    },
+    "membership.alert.restoreSuccess.message" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Your membership benefits have been restored." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "会员权益已恢复。" } }
+      }
+    },
+    "membership.alert.restoreSuccess.title" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Restore successful" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "恢复成功" } }
+      }
+    },
+    "membership.close" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Close" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "关闭" } }
+      }
+    },
+    "membership.discount" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%d%% off" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "立省 %d%%" } }
+      }
+    },
+    "membership.loading" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Loading products…" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "正在加载商品…" } }
+      }
+    },
+    "membership.ok" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "OK" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "好" } }
+      }
+    },
+    "membership.plan.annual.subtitle" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Renews yearly" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "按年自动续订" } }
+      }
+    },
+    "membership.plan.annual.title" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Annual" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "年度会员" } }
+      }
+    },
+    "membership.plan.default.subtitle" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Membership plan" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "会员套餐" } }
+      }
+    },
+    "membership.plan.lifetime.subtitle" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "One-time purchase" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "一次购买，永久使用" } }
+      }
+    },
+    "membership.plan.lifetime.title" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Lifetime" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "永久会员" } }
+      }
+    },
+    "membership.privacy" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Privacy Policy" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "隐私政策" } }
+      }
+    },
+    "membership.products.empty" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Membership products are temporarily unavailable." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "会员商品暂时不可用。" } }
+      }
+    },
+    "membership.purchase.buy" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Continue · %@" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "继续 · %@" } }
+      }
+    },
+    "membership.purchase.disclaimer" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Payment is charged to your Apple ID. Subscriptions renew unless cancelled." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "费用将由 Apple ID 支付；订阅会自动续订，取消后停止。" } }
+      }
+    },
+    "membership.purchase.trial" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Start %d-day free trial" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "开始 %d 天免费试用" } }
+      }
+    },
+    "membership.purchase.unavailable" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Temporarily unavailable" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "暂时不可购买" } }
+      }
+    },
+    "membership.redeem" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Redeem Code" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "兑换代码" } }
+      }
+    },
+    "membership.restore" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Restore Purchases" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "恢复购买" } }
+      }
+    },
+    "membership.retry" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Try Again" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "重试" } }
+      }
+    },
+    "membership.terms" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Terms of Use" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "用户协议" } }
+      }
+    },
+    "membership.trial.days" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%d days free" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "免费试用 %d 天" } }
+      }
+    }
+  },
+  "version" : "1.0"
+}
