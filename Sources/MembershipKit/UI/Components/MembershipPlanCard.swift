@@ -1,80 +1,87 @@
 import SwiftUI
 
+/// 套餐横向卡片，尺寸、层级和选中样式保持迁移前 Yumgo 页面不变。
 struct MembershipPlanCard: View {
     let product: MembershipProduct
     let isSelected: Bool
+    let isLoading: Bool
     let accentColor: Color
     let badgeText: String?
-    let referencePriceNoteFormat: String?
     let onSelect: () -> Void
 
     var body: some View {
-        Button(action: onSelect) {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(alignment: .top) {
+        Button {
+            MembershipHaptics.light()
+            onSelect()
+        } label: {
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(alignment: .top, spacing: 8) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(planTitle)
-                            .font(.headline.weight(.bold))
-                            .foregroundStyle(.primary)
+                            .font(.system(size: 17, weight: .bold, design: .rounded))
+                            .foregroundStyle(MembershipPaywallStyle.ink.opacity(0.82))
+
                         Text(planSubtitle)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .font(.system(size: 12, weight: .medium, design: .rounded))
+                            .foregroundStyle(MembershipPaywallStyle.ink.opacity(0.52))
+                            .lineLimit(2)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
+
                     Spacer(minLength: 8)
-                    selectionIndicator
+
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 21, weight: .bold))
+                        .foregroundStyle(
+                            isSelected
+                                ? accentColor
+                                : MembershipPaywallStyle.ink.opacity(0.18)
+                        )
                 }
 
-                Spacer(minLength: 6)
+                HStack(spacing: 8) {
+                    Text(isLoading ? "--" : product.localizedPrice)
+                        .font(.system(size: 14, weight: .semibold, design: .rounded))
+                        .foregroundStyle(MembershipPaywallStyle.ink.opacity(0.82))
 
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(product.localizedPrice)
-                        .font(.title3.weight(.heavy))
-                        .foregroundStyle(.primary)
-                    if let referencePrice = product.localizedReferencePrice {
+                    if !isLoading, let referencePrice = product.localizedReferencePrice {
                         Text(referencePrice)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .font(.system(size: 14, weight: .semibold, design: .rounded))
+                            .foregroundStyle(MembershipPaywallStyle.ink.opacity(0.2))
                             .strikethrough()
                     }
                 }
-
-                if let days = product.eligibleFreeTrialDays {
-                    Text(String(format: membershipString("membership.trial.days"), days))
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(accentColor)
-                } else if let discount = product.discountPercentage {
-                    Text(String(format: membershipString("membership.discount"), discount))
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(accentColor)
-                }
-
-                if
-                    let referencePriceNoteFormat,
-                    let referencePrice = product.localizedReferencePrice
-                {
-                    Text(String(format: referencePriceNoteFormat, referencePrice))
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
-                }
             }
-            .frame(maxWidth: .infinity, minHeight: 142, alignment: .leading)
             .padding(16)
-            .background(.background)
+            .frame(width: 260, alignment: .topLeading)
+            .frame(minHeight: 110, alignment: .topLeading)
+            .background(.white)
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .shadow(
+                color: MembershipPaywallStyle.ink.opacity(0.05),
+                radius: 4,
+                x: 0,
+                y: 4
+            )
             .overlay {
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .stroke(isSelected ? accentColor : Color.secondary.opacity(0.18), lineWidth: isSelected ? 2 : 1)
+                ZStack {
+                    RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        .strokeBorder(MembershipPaywallStyle.line, lineWidth: 1)
+
+                    RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        .stroke(isSelected ? accentColor : .clear, lineWidth: 2)
+                }
             }
-            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
             .overlay(alignment: .topLeading) {
-                if isSelected, let badgeText, !badgeText.isEmpty {
+                if product.id == "lifetime", let badgeText, !badgeText.isEmpty {
                     Text(badgeText)
-                        .font(.caption2.weight(.bold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 5)
-                        .background(accentColor, in: Capsule())
-                        .offset(x: 12, y: -12)
+                        .font(.system(size: 11, weight: .bold, design: .rounded))
+                        .foregroundStyle(MembershipPaywallStyle.textSub)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(accentColor)
+                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .offset(x: 16, y: -10)
                 }
             }
         }
@@ -82,30 +89,46 @@ struct MembershipPlanCard: View {
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
-    private var selectionIndicator: some View {
-        ZStack {
-            Circle()
-                .stroke(isSelected ? accentColor : Color.secondary.opacity(0.35), lineWidth: 2)
-                .frame(width: 22, height: 22)
-            if isSelected {
-                Circle().fill(accentColor).frame(width: 12, height: 12)
-            }
-        }
-    }
-
     private var planTitle: String {
         switch product.id {
-        case "annual": membershipString("membership.plan.annual.title")
-        case "lifetime": membershipString("membership.plan.lifetime.title")
-        default: product.storeTitle
+        case "lifetime":
+            membershipString("membership.plan.lifetime.title")
+        case "annual":
+            membershipString("membership.plan.annual.title")
+        default:
+            product.storeTitle
         }
     }
 
     private var planSubtitle: String {
         switch product.id {
-        case "annual": membershipString("membership.plan.annual.subtitle")
-        case "lifetime": membershipString("membership.plan.lifetime.subtitle")
-        default: membershipString("membership.plan.default.subtitle")
+        case "lifetime":
+            membershipString("membership.plan.lifetime.subtitle")
+        case "annual":
+            if let days = product.eligibleFreeTrialDays {
+                String.localizedStringWithFormat(
+                    membershipString("membership.plan.annual.trialSubtitle"),
+                    days
+                )
+            } else {
+                membershipString("membership.plan.annual.subtitle")
+            }
+        default:
+            membershipString("membership.plan.default.subtitle")
         }
+    }
+}
+
+extension MembershipProduct {
+    /// 商品尚未返回时维持原页面的双卡布局与 “--” 价格占位。
+    static func paywallPlaceholder(id: String) -> MembershipProduct {
+        MembershipProduct(
+            id: id,
+            productIdentifier: "placeholder.\(id)",
+            storeTitle: id,
+            localizedPrice: "--",
+            price: 0,
+            currencyCode: nil
+        )
     }
 }

@@ -1,5 +1,6 @@
 import SwiftUI
 
+/// 底部购买栏复刻原 Yumgo 的胶囊按钮、说明文案和渐变遮罩。
 struct MembershipPurchaseBar: View {
     let product: MembershipProduct?
     let accentColor: Color
@@ -9,40 +10,73 @@ struct MembershipPurchaseBar: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            Button(action: onPurchase) {
-                ZStack {
-                    Text(buttonTitle)
-                        .font(.headline.weight(.bold))
-                        .opacity(isPurchasing ? 0 : 1)
+            Button {
+                MembershipHaptics.light()
+                onPurchase()
+            } label: {
+                HStack(spacing: 8) {
                     if isPurchasing {
-                        ProgressView().tint(.white)
+                        ProgressView()
+                            .controlSize(.small)
+                            .tint(MembershipPaywallStyle.textSub)
                     }
+
+                    Text(buttonTitle)
+                        .font(.system(size: 17, weight: .bold, design: .rounded))
                 }
-                .foregroundStyle(.white)
+                .foregroundStyle(MembershipPaywallStyle.textSub)
+                .frame(height: 56)
                 .frame(maxWidth: .infinity)
-                .frame(height: 54)
-                .background(accentColor, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
+                .background(Capsule(style: .continuous).fill(buttonBackground))
+                .membershipPurchaseButtonSurface(tint: buttonBackground)
             }
             .buttonStyle(.plain)
-            .disabled(isDisabled || isPurchasing)
-            .opacity(isDisabled ? 0.45 : 1)
+            .allowsHitTesting(!isDisabled)
 
-            Text(membershipString("membership.purchase.disclaimer"))
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
+            Text(caption)
+                .font(.system(size: 12, weight: .semibold, design: .rounded))
+                .foregroundStyle(MembershipPaywallStyle.ink.opacity(0.52))
         }
-        .padding(.horizontal, 20)
-        .padding(.top, 12)
-        .padding(.bottom, 8)
-        .background(.ultraThinMaterial)
+        .padding(.horizontal, 24)
+        .padding(.top, 30)
+        .padding(.bottom, -8)
+        .background {
+            LinearGradient(
+                colors: [
+                    MembershipPaywallStyle.bottomBackground.opacity(0),
+                    MembershipPaywallStyle.bottomBackground.opacity(0.8),
+                    MembershipPaywallStyle.bottomBackground
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .ignoresSafeArea()
+        }
+    }
+
+    private var buttonBackground: Color {
+        product == nil ? MembershipPaywallStyle.ink.opacity(0.25) : accentColor
     }
 
     private var buttonTitle: String {
-        guard let product else { return membershipString("membership.purchase.unavailable") }
-        if let days = product.eligibleFreeTrialDays {
-            return String(format: membershipString("membership.purchase.trial"), days)
+        guard let product else {
+            return membershipString("membership.loading")
         }
-        return String(format: membershipString("membership.purchase.buy"), product.localizedPrice)
+        if product.id == "annual", let days = product.eligibleFreeTrialDays {
+            return String.localizedStringWithFormat(
+                membershipString("membership.purchase.trial"),
+                days
+            )
+        }
+        return membershipString("membership.purchase.continue")
+    }
+
+    private var caption: String {
+        guard let product else {
+            return membershipString("membership.loading")
+        }
+        return product.id == "lifetime"
+            ? membershipString("membership.purchase.payOnce")
+            : membershipString("membership.purchase.cancelAnytime")
     }
 }

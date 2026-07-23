@@ -1,16 +1,21 @@
 import SafariServices
+import StoreKit
 import SwiftUI
+import UIKit
 
-/// 可直接复用的固定会员页。宿主只注入头部和少量真实差异。
+/// 固定结构的共享会员页；视觉基线完整沿用迁移前 Yumgo 页面。
 public struct MembershipPaywallView<Header: View>: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var controller: MembershipController
 
     private let configuration: MembershipPaywallConfiguration
     private let onPurchaseCompleted: () -> Void
+    private let onRestoreCompleted: () -> Void
     private let header: Header
 
     @State private var showsCloseButton = false
+    @State private var selectedPlanID = "lifetime"
+    @State private var didPresentLoadFailure = false
     @State private var alert: PaywallAlert?
     @State private var browserDestination: BrowserDestination?
 
@@ -18,24 +23,27 @@ public struct MembershipPaywallView<Header: View>: View {
         controller: MembershipController,
         configuration: MembershipPaywallConfiguration,
         onPurchaseCompleted: @escaping () -> Void = {},
+        onRestoreCompleted: @escaping () -> Void = {},
         @ViewBuilder header: () -> Header
     ) {
         _controller = ObservedObject(wrappedValue: controller)
         self.configuration = configuration
         self.onPurchaseCompleted = onPurchaseCompleted
+        self.onRestoreCompleted = onRestoreCompleted
         self.header = header()
     }
 
     public var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 24) {
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 0) {
                     header
+                        .padding(.top, controller.hasAccess ? 22 : 2)
+                        .padding(.horizontal, controller.hasAccess ? 16 : 0)
 
-                    if controller.hasAccess {
-                        activeMembershipCard
-                    } else {
+                    if !controller.hasAccess {
                         productsSection
+                            .padding(.top, 24)
                     }
 
                     MembershipBenefitsView(
@@ -43,149 +51,183 @@ public struct MembershipPaywallView<Header: View>: View {
                         benefits: configuration.benefits,
                         accentColor: configuration.accentColor
                     )
+                    .padding(.top, 22)
 
                     MembershipLegalFooter(
                         showsCodeRedemption: configuration.showsCodeRedemption,
-                        promotionTitle: configuration.promotionTitle,
+                        isRestoring: controller.isRestoring,
                         onRestore: restore,
-                        onRedeemCode: controller.presentCodeRedemptionSheet,
-                        onOpenTerms: { browserDestination = .init(url: configuration.termsURL) },
-                        onOpenPrivacy: { browserDestination = .init(url: configuration.privacyURL) },
-                        onOpenPromotion: openPromotion
-                    )
-                }
-                .padding(.horizontal, 20)
-                .padding(.top, 12)
-                .padding(.bottom, controller.hasAccess ? 24 : 110)
-            }
-            .background(Color(.systemGroupedBackground).ignoresSafeArea())
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    if showsCloseButton {
-                        Button(action: { dismiss() }) {
-                            Image(systemName: "xmark")
-                                .font(.subheadline.weight(.bold))
-                                .foregroundStyle(.primary)
-                                .frame(width: 34, height: 34)
-                                .background(.thinMaterial, in: Circle())
+                        onRedeemCode: MembershipCodeRedemption.present,
+                        onOpenTerms: {
+                            browserDestination = BrowserDestination(url: configuration.termsURL)
+                        },
+                        onOpenPrivacy: {
+                            browserDestination = BrowserDestination(url: configuration.privacyURL)
                         }
-                        .accessibilityLabel(membershipString("membership.close"))
-                    }
+                    )
+                    .padding(.top, 22)
+                }
+                .padding(.bottom, controller.hasAccess ? 44 : 150)
+            }
+            .background(MembershipPaywallStyle.pageBackground.ignoresSafeArea())
+            .navigationTitle(" ")
+            .navigationBarTitleDisplayMode(.inline)
+            .navigationBarBackButtonHidden(true)
+            .toolbarBackground(.hidden, for: .navigationBar)
+            .toolbar(.hidden, for: .tabBar)
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    Text(" ").accessibilityHidden(true)
                 }
             }
-            .safeAreaInset(edge: .bottom, spacing: 0) {
+            .safeAreaInset(edge: .bottom) {
                 if !controller.hasAccess {
                     MembershipPurchaseBar(
-                        product: controller.selectedPlan,
+                        product: selectedDisplayProduct,
                         accentColor: configuration.accentColor,
-                        isPurchasing: controller.purchasingPlanID != nil,
-                        isDisabled: controller.selectedPlan == nil || controller.productLoadFailed,
+                        isPurchasing: controller.purchasingPlanID == selectedPlanID,
+                        isDisabled: controller.isLoadingProducts
+                            || controller.purchasingPlanID != nil
+                            || controller.isRestoring,
                         onPurchase: purchaseSelectedPlan
                     )
                 }
             }
         }
-        .tint(configuration.accentColor)
+        .overlay(alignment: .topLeading) {
+            GeometryReader { proxy in
+                MembershipCloseButton(isVisible: showsCloseButton) {
+                    MembershipHaptics.light()
+                    dismiss()
+                }
+                .padding(.leading, 0)
+                .padding(.top, max(0, proxy.safeAreaInsets.top + 40))
+            }
+            .ignoresSafeArea(.container, edges: .top)
+        }
+        .onAppear {
+            showsCloseButton = false
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(1_500))
+                showsCloseButton = true
+            }
+        }
         .task {
             async let refresh: Void = controller.refreshAccessState()
             async let load: Void = controller.loadProductsIfNeeded()
             _ = await (refresh, load)
+
+            if controller.products.contains(where: { $0.id == selectedPlanID }) {
+                controller.selectPlan(id: selectedPlanID)
+            } else if let selectedID = controller.selectedPlan?.id {
+                selectedPlanID = selectedID
+            }
+            if controller.productLoadFailed, !didPresentLoadFailure {
+                didPresentLoadFailure = true
+                alert = .loadFailed
+            }
         }
-        .task {
-            try? await Task.sleep(for: .milliseconds(1_500))
-            guard !Task.isCancelled else { return }
-            withAnimation(.easeOut(duration: 0.2)) { showsCloseButton = true }
+        .onChange(of: controller.selectedPlan?.id) { _, selectedID in
+            if let selectedID, !controller.isLoadingProducts {
+                selectedPlanID = selectedID
+            }
         }
         .alert(item: $alert) { alert in
             Alert(
                 title: Text(alert.title),
-                message: Text(alert.message),
-                dismissButton: .default(Text(membershipString("membership.ok")))
+                message: Text(alert.message(configuration: configuration)),
+                dismissButton: .default(Text(membershipString("membership.done")))
             )
         }
         .sheet(item: $browserDestination) { destination in
-            SafariView(url: destination.url).ignoresSafeArea()
+            MembershipSafariView(url: destination.url)
+                .ignoresSafeArea()
         }
+        .preferredColorScheme(.light)
     }
 
-    @ViewBuilder
     private var productsSection: some View {
-        if controller.isLoadingProducts, controller.products.isEmpty {
-            VStack(spacing: 12) {
-                ProgressView()
-                Text(membershipString("membership.loading"))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-            .frame(maxWidth: .infinity, minHeight: 170)
-        } else if controller.productLoadFailed || controller.products.isEmpty {
-            VStack(spacing: 12) {
-                Image(systemName: "wifi.exclamationmark")
-                    .font(.title2)
-                    .foregroundStyle(.secondary)
-                Text(membershipString("membership.products.empty"))
-                    .multilineTextAlignment(.center)
-                    .foregroundStyle(.secondary)
-                Button(membershipString("membership.retry")) {
-                    Task { await controller.loadProductsIfNeeded() }
+        VStack(alignment: .leading, spacing: 4) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 12) {
+                    ForEach(displayProducts) { product in
+                        MembershipPlanCard(
+                            product: product,
+                            isSelected: product.id == selectedPlanID,
+                            isLoading: controller.isLoadingProducts,
+                            accentColor: configuration.accentColor,
+                            badgeText: product.id == "lifetime"
+                                ? configuration.featuredPlanBadgeText
+                                : nil,
+                            onSelect: {
+                                selectedPlanID = product.id
+                                controller.selectPlan(id: product.id)
+                            }
+                        )
+                    }
                 }
-                .buttonStyle(.bordered)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 16)
             }
-            .frame(maxWidth: .infinity, minHeight: 170)
-        } else {
-            HStack(alignment: .top, spacing: 12) {
-                ForEach(controller.products) { product in
-                    MembershipPlanCard(
-                        product: product,
-                        isSelected: controller.selectedPlan?.id == product.id,
-                        accentColor: configuration.accentColor,
-                        badgeText: product.id == "lifetime"
-                            ? configuration.featuredPlanBadgeText
-                            : nil,
-                        referencePriceNoteFormat: product.id == "lifetime"
-                            ? configuration.referencePriceNoteFormat
-                            : nil,
-                        onSelect: { controller.selectPlan(id: product.id) }
+
+            if let lifetimeProduct = displayProducts.first(where: { $0.id == "lifetime" }) {
+                if let noteFormat = configuration.referencePriceNoteFormat {
+                    MembershipLifetimePriceNote(
+                        text: String.localizedStringWithFormat(
+                            noteFormat,
+                            controller.isLoadingProducts
+                                ? membershipString("membership.lifetime.referenceFallback")
+                                : lifetimeProduct.localizedReferencePrice
+                                    ?? membershipString("membership.lifetime.referenceFallback")
+                        )
                     )
+                    .padding(.horizontal, 16)
+                }
+
+                if
+                    let promotionTitle = configuration.promotionTitle,
+                    let promotionURL = configuration.promotionURL
+                {
+                    Button {
+                        MembershipHaptics.light()
+                        browserDestination = BrowserDestination(url: promotionURL)
+                    } label: {
+                        MembershipPromotionLink(title: promotionTitle)
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 2)
                 }
             }
         }
     }
 
-    private var activeMembershipCard: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "checkmark.seal.fill")
-                .font(.title2)
-                .foregroundStyle(configuration.accentColor)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(membershipString("membership.active.title"))
-                    .font(.headline.weight(.bold))
-                Text(membershipString("membership.active.subtitle"))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
+    private var displayProducts: [MembershipProduct] {
+        if !controller.products.isEmpty {
+            return controller.products
         }
-        .padding(18)
-        .background(.background, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        return [
+            .paywallPlaceholder(id: "lifetime"),
+            .paywallPlaceholder(id: "annual")
+        ]
+    }
+
+    private var selectedDisplayProduct: MembershipProduct? {
+        displayProducts.first(where: { $0.id == selectedPlanID })
+            ?? displayProducts.first
     }
 
     private func purchaseSelectedPlan() {
-        guard let planID = controller.selectedPlan?.id else { return }
         Task {
-            switch await controller.purchase(planID: planID) {
+            switch await controller.purchase(planID: selectedPlanID) {
             case .purchased:
                 onPurchaseCompleted()
                 alert = .purchaseSuccess
             case .cancelled:
                 break
-            case .entitlementNotGranted:
-                alert = .entitlementNotGranted
             case .productUnavailable:
                 alert = .productUnavailable
-            case .networkError:
-                alert = .network
-            case .failed:
+            case .entitlementNotGranted, .networkError, .failed:
                 alert = .purchaseFailed
             }
         }
@@ -196,20 +238,72 @@ public struct MembershipPaywallView<Header: View>: View {
         Task {
             switch await controller.restore() {
             case .restored:
+                onRestoreCompleted()
                 alert = .restoreSuccess
             case .noActiveEntitlement:
                 alert = .restoreEmpty
-            case .networkError:
-                alert = .network
-            case .failed:
+            case .networkError, .failed:
                 alert = .restoreFailed
             }
         }
     }
+}
 
-    private func openPromotion() {
-        guard let url = configuration.promotionURL else { return }
-        browserDestination = BrowserDestination(url: url)
+private struct MembershipCloseButton: View {
+    let isVisible: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "xmark")
+                .font(.system(size: 17, weight: .medium))
+                .foregroundStyle(Color.membershipHex("#A6ACC9"))
+                .frame(width: 72, height: 72)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .opacity(isVisible ? 1 : 0)
+        .allowsHitTesting(isVisible)
+        .animation(.easeInOut(duration: 0.28), value: isVisible)
+        .accessibilityLabel(Text(membershipString("membership.close")))
+    }
+}
+
+private struct MembershipLifetimePriceNote: View {
+    let text: String
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Image(systemName: "checkmark.seal")
+                .font(.system(size: 14, weight: .semibold))
+
+            Text(text)
+                .font(.system(size: 14, weight: .medium, design: .rounded))
+                .lineSpacing(4)
+                .multilineTextAlignment(.leading)
+        }
+        .foregroundStyle(MembershipPaywallStyle.textHint)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+private struct MembershipPromotionLink: View {
+    let title: String
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "app.gift")
+                .font(.system(size: 15, weight: .semibold))
+
+            Text(title)
+                .font(.system(size: 14, weight: .semibold, design: .rounded))
+
+            Image(systemName: "chevron.right")
+                .font(.system(size: 12, weight: .bold))
+        }
+        .foregroundStyle(MembershipPaywallStyle.promotion)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
     }
 }
 
@@ -218,21 +312,37 @@ private struct BrowserDestination: Identifiable {
     let url: URL
 }
 
-private struct SafariView: UIViewControllerRepresentable {
+private struct MembershipSafariView: UIViewControllerRepresentable {
     let url: URL
 
     func makeUIViewController(context: Context) -> SFSafariViewController {
-        SFSafariViewController(url: url)
+        let controller = SFSafariViewController(url: url)
+        controller.dismissButtonStyle = .close
+        return controller
     }
 
     func updateUIViewController(_ controller: SFSafariViewController, context: Context) {}
 }
 
+private enum MembershipCodeRedemption {
+    @MainActor
+    static func present() {
+        guard
+            let scene = UIApplication.shared.connectedScenes
+                .compactMap({ $0 as? UIWindowScene })
+                .first(where: { $0.activationState == .foregroundActive })
+        else { return }
+
+        Task {
+            try? await AppStore.presentOfferCodeRedeemSheet(in: scene)
+        }
+    }
+}
+
 private enum PaywallAlert: String, Identifiable {
+    case loadFailed
     case purchaseSuccess
-    case entitlementNotGranted
     case productUnavailable
-    case network
     case purchaseFailed
     case restoreSuccess
     case restoreEmpty
@@ -244,7 +354,13 @@ private enum PaywallAlert: String, Identifiable {
         membershipString("membership.alert.\(rawValue).title")
     }
 
-    var message: String {
-        membershipString("membership.alert.\(rawValue).message")
+    func message(configuration: MembershipPaywallConfiguration) -> String {
+        if self == .restoreEmpty {
+            return String.localizedStringWithFormat(
+                membershipString("membership.alert.restoreEmpty.message"),
+                configuration.membershipName
+            )
+        }
+        return membershipString("membership.alert.\(rawValue).message")
     }
 }

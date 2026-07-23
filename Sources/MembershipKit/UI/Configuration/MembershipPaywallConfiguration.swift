@@ -3,6 +3,7 @@ import SwiftUI
 /// 宿主页面差异配置。布局、字体、圆角和间距由 MembershipKit 统一维护。
 public struct MembershipPaywallConfiguration {
     public let accentColor: Color
+    public let membershipName: String
     public let benefitsTitle: String
     public let benefits: [MembershipBenefit]
     public let termsURL: URL
@@ -15,6 +16,7 @@ public struct MembershipPaywallConfiguration {
 
     public init(
         accentColor: Color,
+        membershipName: String,
         benefitsTitle: String,
         benefits: [MembershipBenefit],
         termsURL: URL,
@@ -26,6 +28,7 @@ public struct MembershipPaywallConfiguration {
         promotionURL: URL? = nil
     ) {
         self.accentColor = accentColor
+        self.membershipName = membershipName
         self.benefitsTitle = benefitsTitle
         self.benefits = benefits
         self.termsURL = termsURL
