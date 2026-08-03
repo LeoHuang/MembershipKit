@@ -31,7 +31,7 @@ struct MembershipLegalFooter: View {
                     onRedeemCode()
                 } label: {
                     MembershipActionRow(
-                        systemName: "giftcard",
+                        systemName: "app.gift",
                         title: membershipString("membership.redeem"),
                         showsDivider: true
                     )
@@ -44,7 +44,7 @@ struct MembershipLegalFooter: View {
                 onOpenTerms()
             } label: {
                 MembershipActionRow(
-                    systemName: "list.bullet.rectangle.portrait.fill",
+                    systemName: "text.document",
                     title: membershipString("membership.terms"),
                     showsDivider: true
                 )
@@ -56,7 +56,7 @@ struct MembershipLegalFooter: View {
                 onOpenPrivacy()
             } label: {
                 MembershipActionRow(
-                    systemName: "shield.lefthalf.filled",
+                    systemName: "hand.raised",
                     title: membershipString("membership.privacy")
                 )
             }
@@ -77,14 +77,14 @@ private struct MembershipActionRow: View {
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: systemName)
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(MembershipPaywallStyle.ink.opacity(0.72))
+                .font(.system(size: 15, weight: .light))
+                .foregroundStyle(MembershipPaywallStyle.ink.opacity(0.82))
                 .frame(width: 28, height: 28)
                 .frame(width: 36, height: 44, alignment: .leading)
 
             Text(title)
-                .font(.system(size: 15, weight: .semibold, design: .rounded))
-                .foregroundStyle(MembershipPaywallStyle.textMain)
+                .font(.system(size: 15, weight: .medium, design: .rounded))
+                .foregroundStyle(MembershipPaywallStyle.ink.opacity(0.82))
 
             Spacer(minLength: 12)
 
