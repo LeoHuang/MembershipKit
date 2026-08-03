@@ -18,7 +18,7 @@ struct MembershipPlanCard: View {
                 HStack(alignment: .top, spacing: 8) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(planTitle)
-                            .font(.system(size: 17, weight: .bold, design: .rounded))
+                            .font(.system(size: 17, weight: .semibold, design: .rounded))
                             .foregroundStyle(MembershipPaywallStyle.ink.opacity(0.82))
 
                         Text(planSubtitle)
@@ -31,7 +31,7 @@ struct MembershipPlanCard: View {
                     Spacer(minLength: 8)
 
                     Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: 21, weight: .bold))
+                        .font(.system(size: 21, weight: .semibold))
                         .foregroundStyle(
                             isSelected
                                 ? accentColor

@@ -77,13 +77,13 @@ private struct MembershipActionRow: View {
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: systemName)
-                .font(.system(size: 15, weight: .light))
+                .font(.system(size: 16, weight: .medium))
                 .foregroundStyle(MembershipPaywallStyle.ink.opacity(0.82))
-                .frame(width: 28, height: 28)
+                .frame(width: 24, height: 24)
                 .frame(width: 36, height: 44, alignment: .leading)
 
             Text(title)
-                .font(.system(size: 15, weight: .medium, design: .rounded))
+                .font(.system(size: 16, weight: .medium, design: .rounded))
                 .foregroundStyle(MembershipPaywallStyle.ink.opacity(0.82))
 
             Spacer(minLength: 12)
