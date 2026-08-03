@@ -48,8 +48,7 @@ public struct MembershipPaywallView<Header: View>: View {
 
                     MembershipBenefitsView(
                         title: configuration.benefitsTitle,
-                        benefits: configuration.benefits,
-                        accentColor: configuration.accentColor
+                        benefits: configuration.benefits
                     )
                     .padding(.top, 22)
 
@@ -69,7 +68,7 @@ public struct MembershipPaywallView<Header: View>: View {
                 }
                 .padding(.bottom, controller.hasAccess ? 44 : 150)
             }
-            .background(MembershipPaywallStyle.pageBackground.ignoresSafeArea())
+            .background(pageBackground.ignoresSafeArea())
             .navigationTitle(" ")
             .navigationBarTitleDisplayMode(.inline)
             .navigationBarBackButtonHidden(true)
@@ -85,6 +84,9 @@ public struct MembershipPaywallView<Header: View>: View {
                     MembershipPurchaseBar(
                         product: selectedDisplayProduct,
                         accentColor: configuration.accentColor,
+                        accentForegroundColor: configuration.accentForegroundColor,
+                        backgroundColor: configuration.pageBackgroundColors.last
+                            ?? Color.membershipHex("#F0F3F6"),
                         isPurchasing: controller.purchasingPlanID == selectedPlanID,
                         isDisabled: controller.isLoadingProducts
                             || controller.purchasingPlanID != nil
@@ -156,6 +158,7 @@ public struct MembershipPaywallView<Header: View>: View {
                             isSelected: product.id == selectedPlanID,
                             isLoading: controller.isLoadingProducts,
                             accentColor: configuration.accentColor,
+                            accentForegroundColor: configuration.accentForegroundColor,
                             badgeText: product.id == "lifetime"
                                 ? configuration.featuredPlanBadgeText
                                 : nil,
@@ -210,6 +213,14 @@ public struct MembershipPaywallView<Header: View>: View {
             .paywallPlaceholder(id: "lifetime"),
             .paywallPlaceholder(id: "annual")
         ]
+    }
+
+    private var pageBackground: LinearGradient {
+        LinearGradient(
+            colors: configuration.pageBackgroundColors,
+            startPoint: .top,
+            endPoint: .bottom
+        )
     }
 
     private var selectedDisplayProduct: MembershipProduct? {

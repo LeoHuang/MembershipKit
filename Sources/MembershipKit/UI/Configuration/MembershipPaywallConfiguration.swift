@@ -3,6 +3,8 @@ import SwiftUI
 /// 宿主页面差异配置。布局、字体、圆角和间距由 MembershipKit 统一维护。
 public struct MembershipPaywallConfiguration {
     public let accentColor: Color
+    public let accentForegroundColor: Color
+    public let pageBackgroundColors: [Color]
     public let membershipName: String
     public let benefitsTitle: String
     public let benefits: [MembershipBenefit]
@@ -16,6 +18,8 @@ public struct MembershipPaywallConfiguration {
 
     public init(
         accentColor: Color,
+        accentForegroundColor: Color,
+        pageBackgroundColors: [Color],
         membershipName: String,
         benefitsTitle: String,
         benefits: [MembershipBenefit],
@@ -27,7 +31,11 @@ public struct MembershipPaywallConfiguration {
         promotionTitle: String? = nil,
         promotionURL: URL? = nil
     ) {
+        precondition(!pageBackgroundColors.isEmpty, "会员页背景渐变至少需要一种颜色")
+
         self.accentColor = accentColor
+        self.accentForegroundColor = accentForegroundColor
+        self.pageBackgroundColors = pageBackgroundColors
         self.membershipName = membershipName
         self.benefitsTitle = benefitsTitle
         self.benefits = benefits

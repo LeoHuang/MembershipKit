@@ -4,11 +4,11 @@ import SwiftUI
 struct MembershipBenefitsView: View {
     let title: String
     let benefits: [MembershipBenefit]
-    let accentColor: Color
 
     private var colors: [Color] {
         [
-            accentColor,
+            // 第一项权益始终使用共享黄色，不跟随各 App 的强调色变化。
+            MembershipPaywallStyle.firstBenefitIcon,
             Color.membershipHex("#BCB0EB"),
             Color.membershipHex("#92A4E3"),
             Color.membershipHex("#9BA6F2"),

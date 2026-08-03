@@ -6,6 +6,7 @@ struct MembershipPlanCard: View {
     let isSelected: Bool
     let isLoading: Bool
     let accentColor: Color
+    let accentForegroundColor: Color
     let badgeText: String?
     let onSelect: () -> Void
 
@@ -76,7 +77,7 @@ struct MembershipPlanCard: View {
                 if product.id == "lifetime", let badgeText, !badgeText.isEmpty {
                     Text(badgeText)
                         .font(.system(size: 11, weight: .bold, design: .rounded))
-                        .foregroundStyle(MembershipPaywallStyle.textSub)
+                        .foregroundStyle(accentForegroundColor)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 4)
                         .background(accentColor)

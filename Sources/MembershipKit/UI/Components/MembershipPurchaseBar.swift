@@ -4,6 +4,8 @@ import SwiftUI
 struct MembershipPurchaseBar: View {
     let product: MembershipProduct?
     let accentColor: Color
+    let accentForegroundColor: Color
+    let backgroundColor: Color
     let isPurchasing: Bool
     let isDisabled: Bool
     let onPurchase: () -> Void
@@ -18,13 +20,13 @@ struct MembershipPurchaseBar: View {
                     if isPurchasing {
                         ProgressView()
                             .controlSize(.small)
-                            .tint(MembershipPaywallStyle.textSub)
+                            .tint(accentForegroundColor)
                     }
 
                     Text(buttonTitle)
                         .font(.system(size: 17, weight: .bold, design: .rounded))
                 }
-                .foregroundStyle(MembershipPaywallStyle.textSub)
+                .foregroundStyle(accentForegroundColor)
                 .frame(height: 56)
                 .frame(maxWidth: .infinity)
                 .background(Capsule(style: .continuous).fill(buttonBackground))
@@ -43,9 +45,9 @@ struct MembershipPurchaseBar: View {
         .background {
             LinearGradient(
                 colors: [
-                    MembershipPaywallStyle.bottomBackground.opacity(0),
-                    MembershipPaywallStyle.bottomBackground.opacity(0.8),
-                    MembershipPaywallStyle.bottomBackground
+                    backgroundColor.opacity(0),
+                    backgroundColor.opacity(0.8),
+                    backgroundColor
                 ],
                 startPoint: .top,
                 endPoint: .bottom

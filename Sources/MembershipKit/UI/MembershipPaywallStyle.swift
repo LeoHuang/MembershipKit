@@ -5,7 +5,6 @@ import UIKit
 /// 这些数值来自迁移前 Yumgo 页面，不开放给宿主逐项覆盖。
 enum MembershipPaywallStyle {
     static let ink = Color.membershipHex("#221947")
-    static let bottomBackground = Color.membershipHex("#F0F3F6")
     static let textMain = Color.membershipHex("#2F313B")
     static let textSub = Color.membershipHex("#2F313B").opacity(0.8)
     static let textHint = Color.membershipHex("#2F313B").opacity(0.6)
@@ -13,16 +12,7 @@ enum MembershipPaywallStyle {
     static let textFaint = Color.membershipHex("#2F313B").opacity(0.2)
     static let line = Color.black.opacity(0.1)
     static let promotion = Color.membershipHex("#FE6F1F")
-
-    static let pageBackground = LinearGradient(
-        stops: [
-            Gradient.Stop(color: Color(red: 0.83, green: 0.94, blue: 1), location: 0),
-            Gradient.Stop(color: Color(red: 0.94, green: 0.98, blue: 1), location: 0.5),
-            Gradient.Stop(color: Color(red: 0.94, green: 0.95, blue: 0.96), location: 1)
-        ],
-        startPoint: UnitPoint(x: 0.5, y: 0),
-        endPoint: UnitPoint(x: 0.5, y: 1)
-    )
+    static let firstBenefitIcon = Color.membershipHex("#FFD836")
 }
 
 extension Color {
