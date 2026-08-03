@@ -85,8 +85,7 @@ public struct MembershipPaywallView<Header: View>: View {
                         product: selectedDisplayProduct,
                         accentColor: configuration.accentColor,
                         accentForegroundColor: configuration.accentForegroundColor,
-                        backgroundColor: configuration.pageBackgroundColors.last
-                            ?? Color.membershipHex("#F0F3F6"),
+                        backgroundColor: configuration.purchaseBarBackgroundColor,
                         isPurchasing: controller.purchasingPlanID == selectedPlanID,
                         isDisabled: controller.isLoadingProducts
                             || controller.purchasingPlanID != nil

@@ -5,6 +5,7 @@ public struct MembershipPaywallConfiguration {
     public let accentColor: Color
     public let accentForegroundColor: Color
     public let pageBackgroundColors: [Color]
+    public let purchaseBarBackgroundColor: Color
     public let membershipName: String
     public let benefitsTitle: String
     public let benefits: [MembershipBenefit]
@@ -20,6 +21,7 @@ public struct MembershipPaywallConfiguration {
         accentColor: Color,
         accentForegroundColor: Color,
         pageBackgroundColors: [Color],
+        purchaseBarBackgroundColor: Color,
         membershipName: String,
         benefitsTitle: String,
         benefits: [MembershipBenefit],
@@ -36,6 +38,7 @@ public struct MembershipPaywallConfiguration {
         self.accentColor = accentColor
         self.accentForegroundColor = accentForegroundColor
         self.pageBackgroundColors = pageBackgroundColors
+        self.purchaseBarBackgroundColor = purchaseBarBackgroundColor
         self.membershipName = membershipName
         self.benefitsTitle = benefitsTitle
         self.benefits = benefits
