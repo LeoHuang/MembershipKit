@@ -15,6 +15,8 @@ public final class MembershipController: ObservableObject {
     private let configuration: MembershipConfiguration
     private let client: any RevenueCatClient
     private var observationTask: Task<Void, Never>?
+    private var productDetailsTask: Task<Void, Never>?
+    private let requestTimeout: Duration
 
     public convenience init(configuration: MembershipConfiguration) {
         self.init(
@@ -23,9 +25,10 @@ public final class MembershipController: ObservableObject {
         )
     }
 
-    init(configuration: MembershipConfiguration, client: any RevenueCatClient) {
+    init(configuration: MembershipConfiguration, client: any RevenueCatClient, requestTimeout: Duration = .seconds(30)) {
         self.configuration = configuration
         self.client = client
+        self.requestTimeout = requestTimeout
         self.accessState = client.cachedAccessState ?? .unresolved
         startObservingAccessState()
     }
@@ -37,15 +40,29 @@ public final class MembershipController: ObservableObject {
 
     public var appUserID: String { client.appUserID }
 
+    /// 宿主可附到反馈邮件；未知会员状态单独标记，避免误认为已经确认免费。
+    public var diagnosticsSummary: String {
+        let state: String
+        switch accessState {
+        case .unresolved: state = "unresolved"
+        case .inactive: state = "inactive"
+        case .active: state = "active"
+        }
+        return "access=\(state)\n\(MembershipDiagnostics.summary)"
+    }
+
     /// 网络失败时保留缓存或 unresolved，避免把未知状态误判为免费用户。
     public func refreshAccessState() async {
         do {
-            accessState = try await client.refreshAccessState()
+            accessState = try await MembershipRequest.run("customerInfo", timeout: requestTimeout) { [client] in
+                try await client.refreshAccessState()
+            }
         } catch {
             // 保持当前可信状态。
         }
     }
 
+    /// 优先发布实际售价；超时和失败可重试，附加营销信息不占用加载状态。
     public func loadProductsIfNeeded() async {
         guard products.isEmpty, !isLoadingProducts else { return }
         isLoadingProducts = true
@@ -53,10 +70,15 @@ public final class MembershipController: ObservableObject {
         defer { isLoadingProducts = false }
 
         do {
-            let loadedProducts = try await client.loadProducts()
+            let loadedProducts = try await MembershipRequest.run("offerings", timeout: requestTimeout) { [client] in
+                try await client.loadProducts()
+            }
             products = loadedProducts
             productLoadFailed = loadedProducts.isEmpty
             updateSelection(for: loadedProducts)
+            if !loadedProducts.isEmpty { loadOptionalProductDetails() }
+        } catch is CancellationError {
+            // 页面关闭时允许下次进入重新加载，不弹错误提示。
         } catch {
             products = []
             selectedPlan = nil
@@ -91,16 +113,21 @@ public final class MembershipController: ObservableObject {
         }
     }
 
+    /// 最多等待 requestTimeout；超时只结束界面等待，迟到权益仍由 SDK 状态流同步。
     public func restore() async -> RestoreOutcome {
         guard !isRestoring else { return .failed }
         isRestoring = true
         defer { isRestoring = false }
         do {
-            let state = try await client.restore()
+            let state = try await MembershipRequest.run("restore", timeout: requestTimeout) { [client] in
+                try await client.restore()
+            }
             accessState = state
             guard case .active = state else { return .noActiveEntitlement }
             return .restored
         } catch RevenueCatClientError.network {
+            return .networkError
+        } catch MembershipRequestError.timedOut {
             return .networkError
         } catch {
             return .failed
@@ -114,6 +141,7 @@ public final class MembershipController: ObservableObject {
     #if DEBUG
     /// 仅供宿主调试页切换到全新匿名用户；不会进入 Release 公共 API。
     public func resetAnonymousUserForDebug() async -> Bool {
+        productDetailsTask?.cancel()
         do {
             accessState = try await client.resetAnonymousUserForDebug()
             products = []
@@ -125,6 +153,24 @@ public final class MembershipController: ObservableObject {
         }
     }
     #endif
+
+    /// 附加信息在后台加载，失败保留可购买的售价，也不改变用户已经选择的套餐。
+    private func loadOptionalProductDetails() {
+        productDetailsTask?.cancel()
+        productDetailsTask = Task { @MainActor [weak self, client] in
+            do {
+                let detailedProducts = try await MembershipRequest.run("productDetails") {
+                    try await client.loadProductDetails()
+                }
+                try Task.checkCancellation()
+                guard let self, !detailedProducts.isEmpty else { return }
+                self.products = detailedProducts
+                self.updateSelection(for: detailedProducts)
+            } catch {
+                // 超时或失败时继续使用已加载的售价。
+            }
+        }
+    }
 
     private func updateSelection(for loadedProducts: [MembershipProduct]) {
         if let selectedPlan,

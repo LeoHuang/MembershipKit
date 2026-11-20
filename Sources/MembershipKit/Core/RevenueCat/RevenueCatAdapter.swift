@@ -8,6 +8,7 @@ final class RevenueCatAdapter: RevenueCatClient {
 
     private let configuration: MembershipConfiguration
     private var packagesByPlanID: [String: Package] = [:]
+    private var restoreTask: Task<MembershipAccessState, Error>?
 
     init(configuration: MembershipConfiguration) {
         self.configuration = configuration
@@ -43,13 +44,16 @@ final class RevenueCatAdapter: RevenueCatClient {
             let info = try await Purchases.shared.customerInfo(fetchPolicy: .fetchCurrent)
             return mapAccessState(info)
         } catch {
-            throw mapError(error)
+            throw mapError(error, stage: "customerInfo.sdk")
         }
     }
 
+    /// Offering 返回后立即交付可购买的套餐和真实售价，不等待原价与试用资格。
     func loadProducts() async throws -> [MembershipProduct] {
         do {
             let offerings = try await Purchases.shared.offerings()
+            // 超时后旧请求可能才返回，不能再覆盖新一轮加载的套餐缓存。
+            try Task.checkCancellation()
             let offering: Offering?
             if let offeringIdentifier = configuration.offeringIdentifier {
                 offering = offerings.offering(identifier: offeringIdentifier)
@@ -68,35 +72,50 @@ final class RevenueCatAdapter: RevenueCatClient {
             packagesByPlanID = Dictionary(uniqueKeysWithValues: matches.map { ($0.0.id, $0.1) })
 
             guard !matches.isEmpty else { throw RevenueCatClientError.productUnavailable }
-
-            let referenceIDs = matches.compactMap(\.0.referenceProductIdentifier)
-            let referenceProducts: [StoreProduct]
-            do {
-                referenceProducts = referenceIDs.isEmpty
-                    ? []
-                    : await Purchases.shared.products(referenceIDs)
-            }
-            let referencesByID = Dictionary(uniqueKeysWithValues: referenceProducts.map {
-                ($0.productIdentifier, $0)
-            })
-
-            let productIDs = matches.map { $0.1.storeProduct.productIdentifier }
-            let eligibility = await Purchases.shared.checkTrialOrIntroDiscountEligibility(
-                productIdentifiers: productIDs
-            )
+            MembershipDiagnostics.record("offerings", "matchedPlans=\(matches.count)/\(configuration.plans.count)")
 
             return matches.map { plan, package in
                 makeProduct(
                     plan: plan,
                     package: package,
-                    referenceProduct: plan.referenceProductIdentifier.flatMap { referencesByID[$0] },
-                    eligibility: eligibility[package.storeProduct.productIdentifier]?.status
+                    referenceProduct: nil,
+                    eligibility: nil
                 )
             }
         } catch let error as RevenueCatClientError {
             throw error
         } catch {
-            throw mapError(error)
+            throw mapError(error, stage: "offerings.sdk")
+        }
+    }
+
+    /// 两项非必要查询并发进行，各自最多等待 8 秒；任何一项失败都不阻止售价展示。
+    func loadProductDetails() async throws -> [MembershipProduct] {
+        let matches = configuration.plans.compactMap { plan -> (MembershipPlanConfiguration, Package)? in
+            packagesByPlanID[plan.id].map { (plan, $0) }
+        }
+        let referenceIDs = matches.compactMap(\.0.referenceProductIdentifier)
+        let productIDs = matches.map { $0.1.storeProduct.productIdentifier }
+        async let references = MembershipRequest.run("referenceProducts", timeout: .seconds(8)) {
+            referenceIDs.isEmpty ? [] : await Purchases.shared.products(referenceIDs)
+        }
+        async let trialEligibility = MembershipRequest.run("trialEligibility", timeout: .seconds(8)) {
+            await Purchases.shared.checkTrialOrIntroDiscountEligibility(productIdentifiers: productIDs)
+        }
+        let referenceProducts = (try? await references) ?? []
+        let eligibility = (try? await trialEligibility) ?? [:]
+        try Task.checkCancellation()
+        MembershipDiagnostics.record("productDetails", "references=\(referenceProducts.count)/\(referenceIDs.count) eligibility=\(eligibility.count)/\(productIDs.count)")
+        let referencesByID = Dictionary(uniqueKeysWithValues: referenceProducts.map {
+            ($0.productIdentifier, $0)
+        })
+        return matches.map { plan, package in
+            makeProduct(
+                plan: plan,
+                package: package,
+                referenceProduct: plan.referenceProductIdentifier.flatMap { referencesByID[$0] },
+                eligibility: eligibility[package.storeProduct.productIdentifier]?.status
+            )
         }
     }
 
@@ -112,16 +131,23 @@ final class RevenueCatAdapter: RevenueCatClient {
         } catch let error as RevenueCatClientError {
             throw error
         } catch {
-            throw mapError(error)
+            throw mapError(error, stage: "purchase.sdk")
         }
     }
 
     func restore() async throws -> MembershipAccessState {
-        do {
-            return mapAccessState(try await Purchases.shared.restorePurchases())
-        } catch {
-            throw mapError(error)
+        // 界面超时不代表 Apple 已结束恢复；重试复用仍在进行的请求，避免重叠恢复。
+        if let restoreTask { return try await restoreTask.value }
+        let task = Task { @MainActor in
+            defer { restoreTask = nil }
+            do {
+                return mapAccessState(try await Purchases.shared.restorePurchases())
+            } catch {
+                throw mapError(error, stage: "restore.sdk")
+            }
         }
+        restoreTask = task
+        return try await task.value
     }
 
     func presentCodeRedemptionSheet() {
@@ -140,7 +166,7 @@ final class RevenueCatAdapter: RevenueCatClient {
             Purchases.shared.invalidateCustomerInfoCache()
             return mapAccessState(info)
         } catch {
-            throw mapError(error)
+            throw mapError(error, stage: "resetUser.sdk")
         }
     }
     #endif
@@ -157,7 +183,10 @@ final class RevenueCatAdapter: RevenueCatClient {
         #if DEBUG
         Purchases.logLevel = .debug
         #endif
+        // 官方大陆等地区备用 API 必须在 configure 之前设置。
+        Purchases.proxyURL = MembershipDiagnostics.apiURL
         Purchases.configure(withAPIKey: configuration.publicSDKKey)
+        MembershipDiagnostics.record("configure", "sdk=\(Purchases.frameworkVersion)")
         Self.configuredSDKKey = configuration.publicSDKKey
     }
 
@@ -240,7 +269,8 @@ final class RevenueCatAdapter: RevenueCatClient {
         )
     }
 
-    private func mapError(_ error: Error) -> RevenueCatClientError {
+    private func mapError(_ error: Error, stage: String) -> RevenueCatClientError {
+        MembershipDiagnostics.record(stage, "failed", error: error)
         switch (error as NSError).asErrorCode {
         case .purchaseCancelledError:
             return .cancelled

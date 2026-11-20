@@ -115,6 +115,95 @@ struct MembershipControllerTests {
         await failedController.loadProductsIfNeeded()
         #expect(failedController.productLoadFailed)
     }
+
+    @Test("恢复超时会结束等待，重试成功后迟到结果不能覆盖权益")
+    func restoreTimeoutAndLateResult() async {
+        let client = FakeRevenueCatClient()
+        var pending: CheckedContinuation<MembershipAccessState, Never>?
+        client.restoreOperation = { await withCheckedContinuation { pending = $0 } }
+        let controller = MembershipController(configuration: configuration, client: client, requestTimeout: .milliseconds(30))
+
+        #expect(await controller.restore() == .networkError)
+        #expect(!controller.isRestoring)
+        client.restoreOperation = nil
+        client.restoreResult = .success(.active(productID: "life", memberSince: nil))
+        #expect(await controller.restore() == .restored)
+        pending?.resume(returning: .inactive)
+        await Task.yield()
+        #expect(controller.hasAccess)
+    }
+
+    @Test("商品请求超时后可重试，迟到的空列表不能清除新售价")
+    func productTimeoutAndRetry() async {
+        let client = FakeRevenueCatClient(productsResult: .success([.annual]))
+        var pending: CheckedContinuation<[MembershipProduct], Never>?
+        client.productsOperation = { await withCheckedContinuation { pending = $0 } }
+        let controller = MembershipController(configuration: configuration, client: client, requestTimeout: .milliseconds(30))
+        await controller.loadProductsIfNeeded()
+        #expect(controller.productLoadFailed)
+        #expect(!controller.isLoadingProducts)
+        client.productsOperation = nil
+        await controller.loadProductsIfNeeded()
+        pending?.resume(returning: [])
+        await Task.yield()
+        #expect(controller.products == [.annual])
+        #expect(!controller.productLoadFailed)
+    }
+
+    @Test("附加信息等待或失败时售价已可购买，套餐选择保持不变")
+    func optionalDetailsDoNotBlockPrices() async throws {
+        let client = FakeRevenueCatClient(productsResult: .success([.annual, .lifetime]))
+        var pending: CheckedContinuation<[MembershipProduct], Error>?
+        client.detailsOperation = { try await withCheckedThrowingContinuation { pending = $0 } }
+        let controller = MembershipController(configuration: configuration, client: client)
+        await controller.loadProductsIfNeeded()
+        #expect(controller.products.count == 2)
+        #expect(!controller.isLoadingProducts)
+        controller.selectPlan(id: "annual")
+        #expect(await controller.purchase(planID: "annual") == .entitlementNotGranted)
+        // 有限让出执行权，确认后台请求已经开始，避免测试只验证了任务尚未运行的情况。
+        for _ in 0..<100 where pending == nil { await Task.yield() }
+        let continuation = try #require(pending)
+        continuation.resume(throwing: RevenueCatClientError.network)
+        await Task.yield()
+        #expect(controller.selectedPlan?.id == "annual")
+        #expect(controller.products.count == 2)
+        #expect(!controller.productLoadFailed)
+    }
+
+    @Test("取消页面请求不需要等待不响应取消的 SDK")
+    func cancelledRequestReturnsImmediately() async throws {
+        var pending: CheckedContinuation<Int, Never>?
+        let request = Task {
+            try await MembershipRequest.run("test.cancel", timeout: .seconds(10)) {
+                await withCheckedContinuation { pending = $0 }
+            }
+        }
+        for _ in 0..<100 where pending == nil { await Task.yield() }
+        let continuation = try #require(pending)
+        defer { continuation.resume(returning: 1) }
+        request.cancel()
+        let started = ContinuousClock.now
+        do {
+            _ = try await request.value
+            Issue.record("取消后不应返回成功")
+        } catch {
+            #expect(error is CancellationError)
+        }
+        #expect(started.duration(to: .now) < .seconds(1))
+    }
+
+    @Test("诊断保留底层错误码，不带出收据和描述中的敏感内容")
+    func diagnosticsKeepErrorChainOnly() {
+        let underlying = NSError(domain: NSURLErrorDomain, code: -1001)
+        let error = NSError(domain: "RevenueCat.ErrorCode", code: 10, userInfo: [
+            NSUnderlyingErrorKey: underlying,
+            NSLocalizedDescriptionKey: "secret-receipt"
+        ])
+        let summary = MembershipDiagnostics.errorSummary(error)
+        #expect(summary == "RevenueCat.ErrorCode:10 <- NSURLErrorDomain:-1001")
+        #expect(!summary.contains("secret"))
+    }
 }
 
 @MainActor
@@ -126,6 +215,9 @@ private final class FakeRevenueCatClient: RevenueCatClient {
     var purchaseResult: Result<MembershipAccessState, RevenueCatClientError>
     var restoreResult: Result<MembershipAccessState, RevenueCatClientError>
     var refreshCallCount = 0
+    var restoreOperation: (@MainActor () async -> MembershipAccessState)?
+    var productsOperation: (@MainActor () async -> [MembershipProduct])?
+    var detailsOperation: (@MainActor () async throws -> [MembershipProduct])?
 
     init(
         cachedAccessState: MembershipAccessState? = nil,
@@ -151,7 +243,13 @@ private final class FakeRevenueCatClient: RevenueCatClient {
     }
 
     func loadProducts() async throws -> [MembershipProduct] {
-        try productsResult.get()
+        if let productsOperation { return await productsOperation() }
+        return try productsResult.get()
+    }
+
+    func loadProductDetails() async throws -> [MembershipProduct] {
+        if let detailsOperation { return try await detailsOperation() }
+        return []
     }
 
     func purchase(planID: String) async throws -> MembershipAccessState {
@@ -159,7 +257,8 @@ private final class FakeRevenueCatClient: RevenueCatClient {
     }
 
     func restore() async throws -> MembershipAccessState {
-        try restoreResult.get()
+        if let restoreOperation { return await restoreOperation() }
+        return try restoreResult.get()
     }
 
     func presentCodeRedemptionSheet() {}

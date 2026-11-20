@@ -9,6 +9,8 @@ protocol RevenueCatClient: AnyObject {
     func accessStateUpdates() -> AsyncStream<MembershipAccessState>
     func refreshAccessState() async throws -> MembershipAccessState
     func loadProducts() async throws -> [MembershipProduct]
+    /// 售价返回后再补充可选的划线价和试用资格。
+    func loadProductDetails() async throws -> [MembershipProduct]
     func purchase(planID: String) async throws -> MembershipAccessState
     func restore() async throws -> MembershipAccessState
     func presentCodeRedemptionSheet()

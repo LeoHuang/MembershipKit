@@ -15,7 +15,7 @@ public struct MembershipPaywallView<Header: View>: View {
 
     @State private var showsCloseButton = false
     @State private var selectedPlanID = "lifetime"
-    @State private var didPresentLoadFailure = false
+    @State private var showsCodeRedemption = false
     @State private var alert: PaywallAlert?
     @State private var browserDestination: BrowserDestination?
 
@@ -56,7 +56,10 @@ public struct MembershipPaywallView<Header: View>: View {
                         showsCodeRedemption: configuration.showsCodeRedemption,
                         isRestoring: controller.isRestoring,
                         onRestore: restore,
-                        onRedeemCode: MembershipCodeRedemption.present,
+                        onRedeemCode: {
+                            MembershipDiagnostics.record("redeem", "requested")
+                            showsCodeRedemption = true
+                        },
                         onOpenTerms: {
                             browserDestination = BrowserDestination(url: configuration.termsURL)
                         },
@@ -114,17 +117,19 @@ public struct MembershipPaywallView<Header: View>: View {
             }
         }
         .task {
-            async let refresh: Void = controller.refreshAccessState()
-            async let load: Void = controller.loadProductsIfNeeded()
-            _ = await (refresh, load)
-
+            await controller.loadProductsIfNeeded()
             if controller.products.contains(where: { $0.id == selectedPlanID }) {
                 controller.selectPlan(id: selectedPlanID)
             } else if let selectedID = controller.selectedPlan?.id {
                 selectedPlanID = selectedID
             }
-            if controller.productLoadFailed, !didPresentLoadFailure {
-                didPresentLoadFailure = true
+        }
+        .task {
+            // 权益刷新与价格加载独立结束，避免刷新卡住时连加载失败提示也被拖住。
+            await controller.refreshAccessState()
+        }
+        .onChange(of: controller.productLoadFailed) { _, failed in
+            if failed {
                 alert = .loadFailed
             }
         }
@@ -134,11 +139,35 @@ public struct MembershipPaywallView<Header: View>: View {
             }
         }
         .alert(item: $alert) { alert in
-            Alert(
-                title: Text(alert.title),
-                message: Text(alert.message(configuration: configuration)),
-                dismissButton: .default(Text(membershipString("membership.done")))
-            )
+            if alert == .loadFailed {
+                Alert(
+                    title: Text(alert.title),
+                    message: Text(alert.message(configuration: configuration)),
+                    primaryButton: .default(Text(membershipString("membership.retry"))) {
+                        Task { await controller.loadProductsIfNeeded() }
+                    },
+                    secondaryButton: .cancel(Text(membershipString("membership.done")))
+                )
+            } else {
+                Alert(
+                    title: Text(alert.title),
+                    message: Text(alert.message(configuration: configuration)),
+                    dismissButton: .default(Text(membershipString("membership.done")))
+                )
+            }
+        }
+        // 由当前 SwiftUI 页面定位窗口；失败必须反馈，不能静默吞掉 StoreKit 错误。
+        .offerCodeRedemption(isPresented: $showsCodeRedemption) { result in
+            switch result {
+            case .success:
+                MembershipDiagnostics.record("redeem", "presentationCompleted")
+                Task { await controller.refreshAccessState() }
+            case .failure(let error):
+                showsCodeRedemption = false
+                MembershipDiagnostics.record("redeem", "failed", error: error)
+                if case StoreKitError.userCancelled = error { return }
+                alert = .redeemFailed
+            }
         }
         .sheet(item: $browserDestination) { destination in
             MembershipSafariView(url: destination.url)
@@ -334,21 +363,6 @@ private struct MembershipSafariView: UIViewControllerRepresentable {
     func updateUIViewController(_ controller: SFSafariViewController, context: Context) {}
 }
 
-private enum MembershipCodeRedemption {
-    @MainActor
-    static func present() {
-        guard
-            let scene = UIApplication.shared.connectedScenes
-                .compactMap({ $0 as? UIWindowScene })
-                .first(where: { $0.activationState == .foregroundActive })
-        else { return }
-
-        Task {
-            try? await AppStore.presentOfferCodeRedeemSheet(in: scene)
-        }
-    }
-}
-
 private enum PaywallAlert: String, Identifiable {
     case loadFailed
     case purchaseSuccess
@@ -357,6 +371,7 @@ private enum PaywallAlert: String, Identifiable {
     case restoreSuccess
     case restoreEmpty
     case restoreFailed
+    case redeemFailed
 
     var id: String { rawValue }
 
